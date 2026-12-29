@@ -1,0 +1,177 @@
+package text
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"unicode"
+	"unicode/utf8"
+)
+
+type titleCase struct {
+	name, in, want string
+}
+
+func checkTitle(t *testing.T, cases []titleCase) {
+	t.Helper()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Title(tc.in); got != tc.want {
+				t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTitleNonASCIIFirstLetter(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"accented Latin", "\u00e9cole", "\u00c9cole"},
+		{"one letter", "\u00e9", "\u00c9"},
+		{"every word", "\u00e9cole \u00fcber \u00f1and\u00fa", "\u00c9cole \u00dcber \u00d1and\u00fa"},
+		{"beside ASCII words", "une \u00e9cole ici", "Une \u00c9cole Ici"},
+		{"Greek", "ωμέγα", "Ωμέγα"},
+		{"Cyrillic", "привет мир", "Привет Мир"},
+		{"three-byte letter", "\u1ea1b", "\u1ea0b"},
+		{"four-byte letter", "\U00010428b", "\U00010400b"},
+		{"upper case and not title case", "\u01c6b", "\u01c4b"},
+	})
+}
+
+// TestTitleUpperCaseOfOtherCharacters uses characters that have an upper-case
+// form although unicode.IsLower is false for them.
+func TestTitleUpperCaseOfOtherCharacters(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"title-case letter", "\u01c5b", "\u01c4b"},
+		{"another title-case letter", "\u01f2b", "\u01f1b"},
+		{"small Roman numeral", "\u2170b", "\u2160b"},
+		{"circled letter", "\u24d0b", "\u24b6b"},
+		{"combining mark", "\u0345b", "\u0399b"},
+		{"in every word", "\u01c5b \u2170b", "\u01c4b \u2160b"},
+	})
+}
+
+// TestTitleUpperCaseChangesLength uses letters whose upper-case form takes a
+// different number of bytes, so the rest of the word must be found from the
+// length of the original letter.
+func TestTitleUpperCaseChangesLength(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"two bytes to one", "\u0131bc", "Ibc"},
+		{"two bytes to three", "\u0250bc", "\u2c6fbc"},
+		{"two bytes to one, nothing after", "\u0131", "I"},
+		{"two bytes to three, nothing after", "\u0250", "\u2c6f"},
+	})
+}
+
+func TestTitleFirstCharacterWithoutUpperCase(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"already upper case", "\u00c9cole", "\u00c9cole"},
+		{"letters without case", "東京 大阪", "東京 大阪"},
+		{"emoji", "\U0001F680fast", "\U0001F680fast"},
+		{"digit outside ASCII", "\u0663b", "\u0663b"},
+		{"non-ASCII punctuation before a letter", "\u00ab\u00e9cole\u00bb \u00bfqu\u00e9?", "\u00ab\u00e9cole\u00bb \u00bfqu\u00e9?"},
+		{"ASCII punctuation before a letter", "(hello) (\u00e9cole)", "(hello) (\u00e9cole)"},
+		{"replacement character in the input", "\ufffdabc", "\ufffdabc"},
+	})
+}
+
+func TestTitleKeepsRestOfWord(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"capitals", "\u00e9COLE \u00fcBer", "\u00c9COLE \u00dcBer"},
+		{"accented letters", "\u00e9l\u00e9gant\u00c9", "\u00c9l\u00e9gant\u00c9"},
+		{"same letter twice", "\u00e9\u00e9", "\u00c9\u00e9"},
+		{"hyphen and apostrophe", "\u00e9t\u00e9-\u00e9cole \u00e9'\u00e9", "\u00c9t\u00e9-\u00e9cole \u00c9'\u00e9"},
+		{"combining mark", "e\u0301cole", "E\u0301cole"},
+		{"invalid byte after a non-ASCII letter", "\u00e9\xffb", "\u00c9\xffb"},
+		{"invalid byte after an ASCII letter", "a\xffb", "A\xffb"},
+	})
+}
+
+func TestTitleWhitespace(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"empty", "", ""},
+		{"only whitespace", " \t\r\n\u00a0\u3000", ""},
+		{"collapsed around non-ASCII words", "  \u00e9cole \t\n \u00fcber  ", "\u00c9cole \u00dcber"},
+		{"non-ASCII spaces", "\u00a0\u00e9cole\u3000\u00fcber\u00a0hello", "\u00c9cole \u00dcber Hello"},
+	})
+}
+
+// TestTitleInvalidFirstByte checks that one invalid byte at the start of a
+// word becomes U+FFFD and that the bytes after it are kept.
+func TestTitleInvalidFirstByte(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"alone", "\xff", "\ufffd"},
+		{"before letters", "\xffabc", "\ufffdabc"},
+		{"two invalid bytes", "\xff\xfeabc", "\ufffd\xfeabc"},
+		{"cut-off two-byte letter", "\xc3 abc", "\ufffd Abc"},
+		{"cut-off three-byte letter", "\xe2\x82x", "\ufffd\x82x"},
+		{"next word is still upper-cased", "\xffabc \u00e9cole", "\ufffdabc \u00c9cole"},
+	})
+}
+
+// TestTitleEveryASCIIFirstCharacter checks that ASCII words keep the results
+// they had before non-ASCII letters were handled.
+func TestTitleEveryASCIIFirstCharacter(t *testing.T) {
+	const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	const lower = "abcdefghijklmnopqrstuvwxyz"
+	const spaces = " \t\n\v\f\r"
+
+	for c := 0; c < 128; c++ {
+		ch := string(rune(c))
+		want := ch + "yZ"
+		if i := strings.Index(lower, ch); i >= 0 {
+			want = upper[i:i+1] + "yZ"
+		} else if strings.Contains(spaces, ch) {
+			want = "YZ"
+		}
+		t.Run(fmt.Sprintf("0x%02x", c), func(t *testing.T) {
+			in := ch + "yZ"
+			if got := Title(in); got != want {
+				t.Errorf("Title(%q) = %q, want %q", in, got, want)
+			}
+		})
+	}
+}
+
+// TestTitleEveryFirstCharacter starts a word with every character that is not
+// a space and compares the whole result, so no kind of character is missed.
+func TestTitleEveryFirstCharacter(t *testing.T) {
+	const rest = "yZ"
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if !utf8.ValidRune(r) || unicode.IsSpace(r) {
+			continue
+		}
+		in := string(r) + rest
+		want := string(unicode.ToUpper(r)) + rest
+		if got := Title(in); got != want {
+			t.Fatalf("Title(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestSlugUnchangedBesideTitle checks that Slug keeps its results for the
+// kinds of word that Title now handles differently.
+func TestSlugUnchangedBesideTitle(t *testing.T) {
+	cases := []struct {
+		name, in, title, slug string
+	}{
+		{"empty", "", "", ""},
+		{"ASCII", "hello, World!", "Hello, World!", "hello-world"},
+		{"lower-case first letters", "\u00e9cole \u00fcber", "\u00c9cole \u00dcber", "\u00e9cole-\u00fcber"},
+		{"upper-case first letter", "\u00c9COLE", "\u00c9COLE", "\u00e9cole"},
+		{"title-case first letter", "\u01c5b", "\u01c4b", "\u01c6b"},
+		{"upper case has another length", "\u0250bc", "\u2c6fbc", "\u0250bc"},
+		{"letters without case", "東京 大阪", "東京 大阪", "東京-大阪"},
+		{"punctuation first", "(\u00e9cole)", "(\u00e9cole)", "\u00e9cole"},
+		{"invalid first byte", "\xffabc \u00e9t\u00e9", "\ufffdabc \u00c9t\u00e9", "abc-\u00e9t\u00e9"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Title(tc.in); got != tc.title {
+				t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.title)
+			}
+			if got := Slug(tc.in); got != tc.slug {
+				t.Errorf("Slug(%q) = %q, want %q", tc.in, got, tc.slug)
+			}
+		})
+	}
+}
