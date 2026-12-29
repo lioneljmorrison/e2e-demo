@@ -38,3 +38,15 @@ func Slug(s string) string {
 	}
 	return strings.Join(parts, "-")
 }
+
+// Reverse returns s with its runes in the opposite order. It works on single
+// runes, not on bytes or on displayed characters: combining marks, joined
+// emoji, flags and similar groups get no special handling, and their runes are
+// reversed one by one.
+func Reverse(s string) string {
+	runes := []rune(s)
+	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
+		runes[i], runes[j] = runes[j], runes[i]
+	}
+	return string(runes)
+}
