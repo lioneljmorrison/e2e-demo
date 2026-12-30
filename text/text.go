@@ -39,6 +39,14 @@ func Slug(s string) string {
 	return strings.Join(parts, "-")
 }
 
+// WordCount returns the number of whitespace-delimited words in s. Words are
+// maximal runs of non-whitespace characters, separated by unicode.IsSpace;
+// consecutive whitespace counts as one separator and leading or trailing
+// whitespace is ignored, so an empty or whitespace-only s has 0 words.
+func WordCount(s string) int {
+	return len(strings.Fields(s))
+}
+
 // Reverse returns s with its runes in the opposite order. It works on single
 // runes, not on bytes or on displayed characters: combining marks, joined
 // emoji, flags and similar groups get no special handling, and their runes are
