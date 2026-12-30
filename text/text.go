@@ -47,6 +47,30 @@ func WordCount(s string) int {
 	return len(strings.Fields(s))
 }
 
+// Truncate shortens s to at most n runes, counting runes and not bytes, as in
+// Reverse; invalid bytes each count as one rune, as in
+// utf8.RuneCountInString. When s has more than n runes, the result is the
+// first n-1 runes of s followed by a single ellipsis character (U+2026), which
+// counts towards the limit, so the result has exactly n runes. n of 0 or less
+// returns the empty string.
+func Truncate(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	if n == 1 {
+		return "\u2026"
+	}
+	cut := 0
+	for count := 0; count < n-1; count++ {
+		_, size := utf8.DecodeRuneInString(s[cut:])
+		cut += size
+	}
+	return s[:cut] + "\u2026"
+}
+
 // Reverse returns s with its runes in the opposite order. It works on single
 // runes, not on bytes or on displayed characters: combining marks, joined
 // emoji, flags and similar groups get no special handling, and their runes are
