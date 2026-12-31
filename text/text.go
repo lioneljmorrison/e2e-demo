@@ -7,17 +7,32 @@ import (
 	"unicode/utf8"
 )
 
-// Title upper-cases the first letter of each word in s.
+// Title upper-cases the first letter of each word in s. White space is kept
+// as it was: spaces, tabs, line breaks and other unicode.IsSpace characters
+// are copied unchanged, wherever they are in the text.
 func Title(s string) string {
-	words := strings.Fields(s)
-	for i, w := range words {
-		if w == "" {
-			continue
+	var b strings.Builder
+	b.Grow(len(s))
+	wordStart := true
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		switch {
+		case unicode.IsSpace(r):
+			b.WriteString(s[i : i+size])
+			wordStart = true
+		case wordStart:
+			if r == utf8.RuneError {
+				b.WriteString("\uFFFD")
+			} else {
+				b.WriteRune(unicode.ToUpper(r))
+			}
+			wordStart = false
+		default:
+			b.WriteString(s[i : i+size])
 		}
-		r, size := utf8.DecodeRuneInString(w)
-		words[i] = string(unicode.ToUpper(r)) + w[size:]
+		i += size
 	}
-	return strings.Join(words, " ")
+	return b.String()
 }
 
 // Slug turns s into lowercase words joined by hyphens. Words are separated by
