@@ -7,9 +7,11 @@ import (
 	"unicode/utf8"
 )
 
-// Title upper-cases the first letter of each word in s. White space is kept
-// as it was: spaces, tabs, line breaks and other unicode.IsSpace characters
-// are copied unchanged, wherever they are in the text.
+// Title upper-cases the first rune of each whitespace-delimited word in s. A
+// word that begins with punctuation or a digit is therefore unchanged:
+// "(hello)" and "3rd" stay as they are. White space is kept as it was: spaces,
+// tabs, line breaks and other unicode.IsSpace characters are copied unchanged,
+// wherever they are in the text.
 func Title(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
