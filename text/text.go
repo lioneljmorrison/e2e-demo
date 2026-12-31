@@ -89,7 +89,10 @@ func Truncate(s string, n int) string {
 // Reverse returns s with its runes in the opposite order. It works on single
 // runes, not on bytes or on displayed characters: combining marks, joined
 // emoji, flags and similar groups get no special handling, and their runes are
-// reversed one by one.
+// reversed one by one. White space and case are kept: nothing is trimmed,
+// collapsed or changed in case. Title also keeps white space, but upper-cases
+// the start of each word. Slug keeps neither: it drops white space at the
+// ends, puts one hyphen between words and lower-cases letters.
 func Reverse(s string) string {
 	runes := []rune(s)
 	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
