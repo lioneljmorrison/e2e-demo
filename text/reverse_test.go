@@ -1,6 +1,9 @@
 package text
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"strings"
 	"testing"
 	"unicode"
@@ -17,6 +20,45 @@ func checkReverse(t *testing.T, cases []reverseCase) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := Reverse(tc.in); got != tc.want {
 				t.Errorf("Reverse(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+// reverseDoc returns the doc comment of Reverse in text.go, with each run of
+// white space turned into one space so that line breaks do not matter.
+func reverseDoc(t *testing.T) string {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), "text.go", nil, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("parse text.go: %v", err)
+	}
+	for _, d := range f.Decls {
+		if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "Reverse" {
+			return strings.Join(strings.Fields(fn.Doc.Text()), " ")
+		}
+	}
+	t.Fatal("text.go has no function Reverse")
+	return ""
+}
+
+// TestReverseDocDescribesSpacingAndCase checks that the doc comment callers read
+// says what Reverse, Title and Slug each do with white space and case, and still
+// says that Reverse works on single runes.
+func TestReverseDocDescribesSpacingAndCase(t *testing.T) {
+	doc := reverseDoc(t)
+	for _, tc := range []struct {
+		name, want string
+	}{
+		{"Reverse keeps both", "White space and case are kept: nothing is trimmed, collapsed or changed in case."},
+		{"Title keeps white space only", "Title also keeps white space, but upper-cases the start of each word."},
+		{"Slug keeps neither", "Slug keeps neither: it drops white space at the ends, puts one hyphen between words and lower-cases letters."},
+		{"order of runes is still described", "Reverse returns s with its runes in the opposite order."},
+		{"single runes are still described", "It works on single runes, not on bytes or on displayed characters: combining marks, joined emoji, flags and similar groups get no special handling, and their runes are reversed one by one."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !strings.Contains(doc, tc.want) {
+				t.Errorf("doc comment of Reverse = %q, want it to contain %q", doc, tc.want)
 			}
 		})
 	}
@@ -55,8 +97,10 @@ func TestReverseMultiByteRunes(t *testing.T) {
 	})
 }
 
-// TestReverseKeepsEveryCharacter checks that nothing is trimmed, collapsed or
-// changed in case, unlike in Title and Slug.
+// TestReverseKeepsEveryCharacter checks that Reverse trims and collapses nothing
+// and changes no letter's case. Title also keeps white space, but upper-cases
+// the start of each word. Slug keeps neither: it drops white space at the ends,
+// puts one hyphen between words and lower-cases letters.
 func TestReverseKeepsEveryCharacter(t *testing.T) {
 	checkReverse(t, []reverseCase{
 		{"words", "hello world", "dlrow olleh"},
