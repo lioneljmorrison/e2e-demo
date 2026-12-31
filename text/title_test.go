@@ -89,10 +89,132 @@ func TestTitleKeepsRestOfWord(t *testing.T) {
 func TestTitleWhitespace(t *testing.T) {
 	checkTitle(t, []titleCase{
 		{"empty", "", ""},
-		{"only whitespace", " \t\r\n\u00a0\u3000", ""},
-		{"collapsed around non-ASCII words", "  \u00e9cole \t\n \u00fcber  ", "\u00c9cole \u00dcber"},
-		{"non-ASCII spaces", "\u00a0\u00e9cole\u3000\u00fcber\u00a0hello", "\u00c9cole \u00dcber Hello"},
+		{"only whitespace", " \t\r\n\u00a0\u3000", " \t\r\n\u00a0\u3000"},
+		{"one space", " ", " "},
+		{"kept around non-ASCII words", "  \u00e9cole \t\n \u00fcber  ", "  \u00c9cole \t\n \u00dcber  "},
+		{"non-ASCII spaces", "\u00a0\u00e9cole\u3000\u00fcber\u00a0hello", "\u00a0\u00c9cole\u3000\u00dcber\u00a0Hello"},
 	})
+}
+
+func TestTitleKeepsWhitespaceAtStartAndEnd(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"one space at the start", " hello", " Hello"},
+		{"one space at the end", "hello ", "Hello "},
+		{"several at both ends", "   hello world  ", "   Hello World  "},
+		{"tab at the start", "\thello", "\tHello"},
+		{"line break at the end", "hello world\n", "Hello World\n"},
+		{"blank lines at both ends", "\n\nhello\n\n", "\n\nHello\n\n"},
+		{"around one letter", " a ", " A "},
+	})
+}
+
+func TestTitleKeepsWhitespaceBetweenWords(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"two spaces", "hello  world", "Hello  World"},
+		{"tab", "hello\tworld", "Hello\tWorld"},
+		{"line break", "hello\nworld", "Hello\nWorld"},
+		{"Windows line break", "hello\r\nworld", "Hello\r\nWorld"},
+		{"different spacing each time", "a  b\tc\nd   e", "A  B\tC\nD   E"},
+		{"indented lines", "first line\n\tsecond  line\n\n    third line\n", "First Line\n\tSecond  Line\n\n    Third Line\n"},
+		{"words that need no change", "Hello  42\t(world)", "Hello  42\t(world)"},
+		{"first letters that change length", "\u0131bc  \u0250bc\t\u0131\n", "Ibc  \u2c6fbc\tI\n"},
+	})
+}
+
+// TestTitleChangesWordsAfterUnchangedWords checks that a word that needs no
+// change does not stop the words after it from being upper-cased.
+func TestTitleChangesWordsAfterUnchangedWords(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"after a capital", "Hello  world", "Hello  World"},
+		{"after one capital letter", "A  b", "A  B"},
+		{"after a non-ASCII capital", "\u00c9cole  \u00fcber", "\u00c9cole  \u00dcber"},
+		{"after a number", "42\thello", "42\tHello"},
+		{"after punctuation", "(hello)\nworld", "(hello)\nWorld"},
+		{"after letters without case", "東京  \u00e9cole", "東京  \u00c9cole"},
+		{"after an emoji", "\U0001F680\r\nfast", "\U0001F680\r\nFast"},
+		{"after several unchanged words", "Hello  World\t42\n(abc)  last", "Hello  World\t42\n(abc)  Last"},
+		{"unchanged word in the middle", "one  Two\tthree", "One  Two\tThree"},
+		{"with white space at both ends", "  Hello  world  ", "  Hello  World  "},
+	})
+}
+
+// TestTitleEveryMixOfWords puts words that change and words that do not change
+// in every order.
+func TestTitleEveryMixOfWords(t *testing.T) {
+	words := []struct{ in, want string }{
+		{"hello", "Hello"},
+		{"World", "World"},
+		{"42", "42"},
+		{"(abc)", "(abc)"},
+		{"東京", "東京"},
+		{"\u00e9cole", "\u00c9cole"},
+		{"\u0131bc", "Ibc"},
+		{"\u0250bc", "\u2c6fbc"},
+		{"a\xffb", "A\xffb"},
+		{"\xffab", "\ufffdab"},
+	}
+	for _, first := range words {
+		for _, second := range words {
+			for _, third := range words {
+				in := first.in + "  " + second.in + "\t" + third.in
+				want := first.want + "  " + second.want + "\t" + third.want
+				if got := Title(in); got != want {
+					t.Errorf("Title(%q) = %q, want %q", in, got, want)
+				}
+			}
+		}
+	}
+}
+
+// TestTitleKeepsBytesThatLookLikeWhitespace uses words that contain the bytes
+// 0x85 and 0xA0, which are white space only when they are read as characters,
+// and other characters inside a word that must not start a new one.
+func TestTitleKeepsBytesThatLookLikeWhitespace(t *testing.T) {
+	checkTitle(t, []titleCase{
+		{"letter ending in 0xA0", "c\u00e0b  d", "C\u00e0b  D"},
+		{"letter ending in 0x85", "c\u00c5b  d", "C\u00c5b  D"},
+		{"invalid byte 0x85", "a\x85b  c", "A\x85b  C"},
+		{"invalid byte 0xA0", "a\xa0b  c", "A\xa0b  C"},
+		{"invalid byte before spaces", "a\xff  b", "A\xff  B"},
+		{"replacement character inside a word", "a\ufffdb  c", "A\ufffdb  C"},
+		{"zero-width space", "a\u200bb  c", "A\u200bb  C"},
+	})
+}
+
+// TestTitleKeepsEveryWhitespaceCharacter puts every white space character at
+// the start, between two words, twice in a row and at the end.
+func TestTitleKeepsEveryWhitespaceCharacter(t *testing.T) {
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if !unicode.IsSpace(r) {
+			continue
+		}
+		sp := string(r)
+		in := sp + "ab" + sp + "cd" + sp + sp + "\u00e9f" + sp
+		want := sp + "Ab" + sp + "Cd" + sp + sp + "\u00c9f" + sp
+		if got := Title(in); got != want {
+			t.Errorf("U+%04X: Title(%q) = %q, want %q", r, in, got, want)
+		}
+	}
+}
+
+// TestTitleEveryMixOfSpacing combines different spacing before, between and
+// after two words.
+func TestTitleEveryMixOfSpacing(t *testing.T) {
+	spacing := []string{"", " ", "  ", "\t", "\n", "\r\n", " \t\n ", "\u00a0", "\u3000 "}
+	for _, before := range spacing {
+		for _, between := range spacing {
+			if between == "" {
+				continue
+			}
+			for _, after := range spacing {
+				in := before + "\u00e9cole" + between + "xYz" + after
+				want := before + "\u00c9cole" + between + "XYz" + after
+				if got := Title(in); got != want {
+					t.Errorf("Title(%q) = %q, want %q", in, got, want)
+				}
+			}
+		}
+	}
 }
 
 // TestTitleInvalidFirstByte checks that one invalid byte at the start of a
@@ -105,11 +227,13 @@ func TestTitleInvalidFirstByte(t *testing.T) {
 		{"cut-off two-byte letter", "\xc3 abc", "\ufffd Abc"},
 		{"cut-off three-byte letter", "\xe2\x82x", "\ufffd\x82x"},
 		{"next word is still upper-cased", "\xffabc \u00e9cole", "\ufffdabc \u00c9cole"},
+		{"after kept spacing", "  \xffabc\t\xfe\n", "  \ufffdabc\t\ufffd\n"},
 	})
 }
 
-// TestTitleEveryASCIIFirstCharacter checks that ASCII words keep the results
-// they had before non-ASCII letters were handled.
+// TestTitleEveryASCIIFirstCharacter checks every ASCII character before two
+// letters. A white space character is kept and the letter after it starts the
+// word.
 func TestTitleEveryASCIIFirstCharacter(t *testing.T) {
 	const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	const lower = "abcdefghijklmnopqrstuvwxyz"
@@ -121,7 +245,7 @@ func TestTitleEveryASCIIFirstCharacter(t *testing.T) {
 		if i := strings.Index(lower, ch); i >= 0 {
 			want = upper[i:i+1] + "yZ"
 		} else if strings.Contains(spaces, ch) {
-			want = "YZ"
+			want = ch + "YZ"
 		}
 		t.Run(fmt.Sprintf("0x%02x", c), func(t *testing.T) {
 			in := ch + "yZ"
