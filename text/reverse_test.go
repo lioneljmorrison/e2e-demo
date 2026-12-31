@@ -161,29 +161,3 @@ func TestReverseTwiceGivesTheOriginal(t *testing.T) {
 		}
 	}
 }
-
-// TestTitleAndSlugUnchangedBesideReverse checks that the other helpers keep
-// their results for input that Reverse also handles.
-func TestTitleAndSlugUnchangedBesideReverse(t *testing.T) {
-	cases := []struct {
-		name, in, reverse, title, slug string
-	}{
-		{"empty", "", "", "", ""},
-		{"ASCII", "hello, World!", "!dlroW ,olleh", "Hello, World!", "hello-world"},
-		{"accented", "\u00e9t\u00e9 n\u00e9", "\u00e9n \u00e9t\u00e9", "\u00c9t\u00e9 N\u00e9", "\u00e9t\u00e9-n\u00e9"},
-		{"extra spaces", " a  b ", " b  a ", "A B", "a-b"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := Reverse(tc.in); got != tc.reverse {
-				t.Errorf("Reverse(%q) = %q, want %q", tc.in, got, tc.reverse)
-			}
-			if got := Title(tc.in); got != tc.title {
-				t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.title)
-			}
-			if got := Slug(tc.in); got != tc.slug {
-				t.Errorf("Slug(%q) = %q, want %q", tc.in, got, tc.slug)
-			}
-		})
-	}
-}

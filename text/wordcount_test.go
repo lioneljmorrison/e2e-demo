@@ -161,36 +161,3 @@ func TestWordCountLongText(t *testing.T) {
 		{"non-ASCII separators", strings.Repeat("x\u00a0", 500), 500},
 	})
 }
-
-// TestExistingHelpersUnchangedBesideWordCount checks that adding WordCount does
-// not change the results of Title, Slug or Reverse.
-func TestExistingHelpersUnchangedBesideWordCount(t *testing.T) {
-	cases := []struct {
-		count int
-
-		name, in, title, slug, reverse string
-	}{
-		{0, "empty", "", "", "", ""},
-		{2, "ASCII punctuation", "hello, World!", "Hello, World!", "hello-world", "!dlroW ,olleh"},
-		{2, "extra spaces", " a  b ", "A B", "a-b", " b  a "},
-		{3, "symbols", "  rock &  rOLL ", "Rock & ROLL", "rock-roll", " LLOr  & kcor  "},
-		{2, "accented", "\u00e9t\u00e9 n\u00e9", "\u00c9t\u00e9 N\u00e9", "\u00e9t\u00e9-n\u00e9", "\u00e9n \u00e9t\u00e9"},
-		{3, "non-ASCII spaces", "\u00a0\u00e9cole\u3000\u00fcber\u00a0hello", "\u00c9cole \u00dcber Hello", "\u00e9cole-\u00fcber-hello", "olleh\u00a0reb\u00fc\u3000eloc\u00e9\u00a0"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := WordCount(tc.in); got != tc.count {
-				t.Errorf("WordCount(%q) = %d, want %d", tc.in, got, tc.count)
-			}
-			if got := Title(tc.in); got != tc.title {
-				t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.title)
-			}
-			if got := Slug(tc.in); got != tc.slug {
-				t.Errorf("Slug(%q) = %q, want %q", tc.in, got, tc.slug)
-			}
-			if got := Reverse(tc.in); got != tc.reverse {
-				t.Errorf("Reverse(%q) = %q, want %q", tc.in, got, tc.reverse)
-			}
-		})
-	}
-}

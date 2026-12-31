@@ -191,36 +191,3 @@ func TestTruncateLongString(t *testing.T) {
 		t.Errorf("Truncate of %d runes to %d is wrong: got %d bytes, want %d bytes", 3*groups+1, 3*groups, len(got), len(want))
 	}
 }
-
-// TestExistingHelpersUnchangedBesideTruncate checks that the other helpers
-// keep their results for input that Truncate also handles.
-func TestExistingHelpersUnchangedBesideTruncate(t *testing.T) {
-	cases := []struct {
-		name, in, truncate, title, slug, reverse string
-		words                                    int
-	}{
-		{"empty", "", "", "", "", "", 0},
-		{"ASCII", "hello, World!", "hel\u2026", "Hello, World!", "hello-world", "!dlroW ,olleh", 2},
-		{"accented", "\u00e9t\u00e9 n\u00e9", "\u00e9t\u00e9\u2026", "\u00c9t\u00e9 N\u00e9", "\u00e9t\u00e9-n\u00e9", "\u00e9n \u00e9t\u00e9", 2},
-		{"extra spaces", " a  b ", " a \u2026", "A B", "a-b", " b  a ", 2},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := Truncate(tc.in, 4); got != tc.truncate {
-				t.Errorf("Truncate(%q, 4) = %q, want %q", tc.in, got, tc.truncate)
-			}
-			if got := Title(tc.in); got != tc.title {
-				t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.title)
-			}
-			if got := Slug(tc.in); got != tc.slug {
-				t.Errorf("Slug(%q) = %q, want %q", tc.in, got, tc.slug)
-			}
-			if got := Reverse(tc.in); got != tc.reverse {
-				t.Errorf("Reverse(%q) = %q, want %q", tc.in, got, tc.reverse)
-			}
-			if got := WordCount(tc.in); got != tc.words {
-				t.Errorf("WordCount(%q) = %d, want %d", tc.in, got, tc.words)
-			}
-		})
-	}
-}

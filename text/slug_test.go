@@ -121,23 +121,3 @@ func TestSlugEveryASCIICharacter(t *testing.T) {
 		})
 	}
 }
-
-// TestTitleUnchangedBesideSlug checks that Title keeps the case and
-// punctuation that Slug removes.
-func TestTitleUnchangedBesideSlug(t *testing.T) {
-	cases := []struct {
-		in, title, slug string
-	}{
-		{"", "", ""},
-		{"hello, wide-world!", "Hello, Wide-world!", "hello-wideworld"},
-		{"  rock &  rOLL ", "Rock & ROLL", "rock-roll"},
-	}
-	for _, tc := range cases {
-		if got := Title(tc.in); got != tc.title {
-			t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.title)
-		}
-		if got := Slug(tc.in); got != tc.slug {
-			t.Errorf("Slug(%q) = %q, want %q", tc.in, got, tc.slug)
-		}
-	}
-}

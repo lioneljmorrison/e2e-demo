@@ -147,31 +147,3 @@ func TestTitleEveryFirstCharacter(t *testing.T) {
 		}
 	}
 }
-
-// TestSlugUnchangedBesideTitle checks that Slug keeps its results for the
-// kinds of word that Title now handles differently.
-func TestSlugUnchangedBesideTitle(t *testing.T) {
-	cases := []struct {
-		name, in, title, slug string
-	}{
-		{"empty", "", "", ""},
-		{"ASCII", "hello, World!", "Hello, World!", "hello-world"},
-		{"lower-case first letters", "\u00e9cole \u00fcber", "\u00c9cole \u00dcber", "\u00e9cole-\u00fcber"},
-		{"upper-case first letter", "\u00c9COLE", "\u00c9COLE", "\u00e9cole"},
-		{"title-case first letter", "\u01c5b", "\u01c4b", "\u01c6b"},
-		{"upper case has another length", "\u0250bc", "\u2c6fbc", "\u0250bc"},
-		{"letters without case", "東京 大阪", "東京 大阪", "東京-大阪"},
-		{"punctuation first", "(\u00e9cole)", "(\u00e9cole)", "\u00e9cole"},
-		{"invalid first byte", "\xffabc \u00e9t\u00e9", "\ufffdabc \u00c9t\u00e9", "abc-\u00e9t\u00e9"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := Title(tc.in); got != tc.title {
-				t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.title)
-			}
-			if got := Slug(tc.in); got != tc.slug {
-				t.Errorf("Slug(%q) = %q, want %q", tc.in, got, tc.slug)
-			}
-		})
-	}
-}

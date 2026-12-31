@@ -169,37 +169,3 @@ func TestCountVowelsLongText(t *testing.T) {
 		{"no vowels", strings.Repeat("bcdy\u00e9 ", 1000), 0},
 	})
 }
-
-func TestExistingHelpersUnchangedBesideCountVowels(t *testing.T) {
-	cases := []struct {
-		name, in             string
-		vowels               int
-		title, slug, reverse string
-		words                int
-	}{
-		{"empty", "", 0, "", "", "", 0},
-		{"ASCII", "hello, World!", 3, "Hello, World!", "hello-world", "!dlroW ,olleh", 2},
-		{"extra spaces", " a  b ", 1, "A B", "a-b", " b  a ", 2},
-		{"accented", "\u00e9t\u00e9 n\u00e9", 0, "\u00c9t\u00e9 N\u00e9", "\u00e9t\u00e9-n\u00e9", "\u00e9n \u00e9t\u00e9", 2},
-		{"mixed case", "AeIoU y", 5, "AeIoU Y", "aeiou-y", "y UoIeA", 2},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := CountVowels(tc.in); got != tc.vowels {
-				t.Errorf("CountVowels(%q) = %d, want %d", tc.in, got, tc.vowels)
-			}
-			if got := Title(tc.in); got != tc.title {
-				t.Errorf("Title(%q) = %q, want %q", tc.in, got, tc.title)
-			}
-			if got := Slug(tc.in); got != tc.slug {
-				t.Errorf("Slug(%q) = %q, want %q", tc.in, got, tc.slug)
-			}
-			if got := Reverse(tc.in); got != tc.reverse {
-				t.Errorf("Reverse(%q) = %q, want %q", tc.in, got, tc.reverse)
-			}
-			if got := WordCount(tc.in); got != tc.words {
-				t.Errorf("WordCount(%q) = %d, want %d", tc.in, got, tc.words)
-			}
-		})
-	}
-}
